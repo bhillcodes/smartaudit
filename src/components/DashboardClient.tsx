@@ -1,13 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, ProgressBar, Badge, Button, SectionHeader } from '@/components';
 import { getAllPhases, getPhaseBySlug } from '@/content/curriculum';
 import {
   getPhaseProgress,
   getLastVisitedModule,
   initializeDefaultProgress,
-  getProgressForPhase,
   type PhaseProgress,
   type LastVisitedModule,
 } from '@/lib/dashboard-state';
@@ -28,21 +27,25 @@ interface Template {
 }
 
 export function DashboardClient() {
-  const [phaseProgress] = useState<PhaseProgress[]>(() => {
-    if (typeof window !== 'undefined') {
-      initializeDefaultProgress();
-      return getPhaseProgress();
+  // Initialize with empty state to match server render
+  const [phaseProgress, setPhaseProgress] = useState<PhaseProgress[]>([]);
+  const [lastVisited, setLastVisited] = useState<LastVisitedModule | null>(null);
+  const [formattedDate, setFormattedDate] = useState<string>('');
+  const [mounted, setMounted] = useState(false);
+
+  // Load data after mount to avoid hydration mismatch
+  useEffect(() => {
+    setMounted(true);
+    initializeDefaultProgress();
+    setPhaseProgress(getPhaseProgress());
+    const visited = getLastVisitedModule();
+    setLastVisited(visited);
+    
+    // Format date client-side only
+    if (visited) {
+      setFormattedDate(new Date(visited.visitedAt).toLocaleDateString());
     }
-    return [];
-  });
-  const [lastVisited] = useState<LastVisitedModule | null>(() => {
-    if (typeof window !== 'undefined') {
-      return getLastVisitedModule();
-    }
-    return null;
-  });
-  
-  const mounted = typeof window !== 'undefined';
+  }, []);
 
   // Mock risk issues data
   const riskIssues: RiskIssue[] = [
@@ -142,8 +145,8 @@ export function DashboardClient() {
   }
 
   const phases = getAllPhases();
-  // Calculate progress for Planning phase only
-  const planningProgress = getProgressForPhase('planning');
+  // Calculate progress for Planning phase only - use state instead of calling function that accesses localStorage
+  const planningProgress = phaseProgress.find((p) => p.phaseSlug === 'planning')?.progress || 0;
 
   return (
     <div className="min-h-screen">
@@ -152,55 +155,6 @@ export function DashboardClient() {
           title="Dashboard"
           subtitle="Track your audit progress and activities"
         />
-
-        {/* Continue Where You Left Off */}
-        {lastVisited && (
-          <div className="mb-8">
-            <Card glow className="border-[#2563eb]/50">
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-2">
-                    <h3 className="text-xl font-semibold text-[#1a1f2e]">
-                      Continue Where You Left Off
-                    </h3>
-                    <Badge variant="info">Resume</Badge>
-                  </div>
-                  <p className="text-[#4a5568] mb-1">
-                    <span className="text-[#1a1f2e] font-medium">{lastVisited.moduleTitle}</span>
-                    {' • '}
-                    <span>{lastVisited.phaseTitle}</span>
-                  </p>
-                  <p className="text-xs text-[#718096]">
-                    Last visited {new Date(lastVisited.visitedAt).toLocaleDateString()}
-                  </p>
-                </div>
-                <Button
-                  variant="primary"
-                  size="md"
-                  href={`/phases/${lastVisited.phaseSlug}/${lastVisited.moduleSlug}`}
-                >
-                  Continue
-                </Button>
-              </div>
-            </Card>
-          </div>
-        )}
-
-        {/* Overall Progress */}
-        <div className="mb-8">
-          <Card>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-[#1a1f2e]">Overall progress in Planning phase</h3>
-              <span className="text-2xl font-bold text-[#2563eb]">{planningProgress}%</span>
-            </div>
-            <ProgressBar value={planningProgress} showLabel variant="default" />
-            <div className="mt-4 flex items-center gap-2">
-              <Badge variant={planningProgress >= 70 ? 'success' : planningProgress >= 40 ? 'info' : 'warning'}>
-                {planningProgress >= 70 ? 'On Track' : planningProgress >= 40 ? 'In Progress' : 'Getting Started'}
-              </Badge>
-            </div>
-          </Card>
-        </div>
 
         {/* Phase Progress Indicators */}
         <div className="mb-8">
@@ -243,6 +197,55 @@ export function DashboardClient() {
               );
             })}
           </div>
+        </div>
+
+        {/* Continue Where You Left Off */}
+        {lastVisited && (
+          <div className="mb-8">
+            <Card glow className="border-[#2563eb]/50">
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-2">
+                    <h3 className="text-xl font-semibold text-[#1a1f2e]">
+                      Continue Where You Left Off
+                    </h3>
+                    <Badge variant="info">Resume</Badge>
+                  </div>
+                  <p className="text-[#4a5568] mb-1">
+                    <span className="text-[#1a1f2e] font-medium">{lastVisited.moduleTitle}</span>
+                    {' • '}
+                    <span>{lastVisited.phaseTitle}</span>
+                  </p>
+                  <p className="text-xs text-[#718096]">
+                    {formattedDate ? `Last visited ${formattedDate}` : 'Loading...'}
+                  </p>
+                </div>
+                <Button
+                  variant="primary"
+                  size="md"
+                  href={`/phases/${lastVisited.phaseSlug}/${lastVisited.moduleSlug}`}
+                >
+                  Continue
+                </Button>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* Overall Progress */}
+        <div className="mb-8">
+          <Card>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-[#1a1f2e]">Overall progress in Planning phase</h3>
+              <span className="text-2xl font-bold text-[#2563eb]">{planningProgress}%</span>
+            </div>
+            <ProgressBar value={planningProgress} showLabel variant="default" />
+            <div className="mt-4 flex items-center gap-2">
+              <Badge variant={planningProgress >= 70 ? 'success' : planningProgress >= 40 ? 'info' : 'warning'}>
+                {planningProgress >= 70 ? 'On Track' : planningProgress >= 40 ? 'In Progress' : 'Getting Started'}
+              </Badge>
+            </div>
+          </Card>
         </div>
 
         {/* Risk Memory Snapshot */}

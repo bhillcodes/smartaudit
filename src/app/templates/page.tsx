@@ -1,7 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useMemo } from 'react';
 import { SectionHeader, Card, Badge, Button, Input } from '@/components';
 import { getAllTemplates, type Template, type TemplateType } from '@/lib/templates';
 import { getAllPhases } from '@/content/curriculum';
@@ -10,23 +9,85 @@ import { useAuth } from '@/lib/use-auth';
 
 type SortOption = 'name-asc' | 'name-desc' | 'phase-asc';
 
+/**
+ * Main Templates page component.
+ * Uses split component pattern to prevent hook-order violations:
+ * - All hooks are called unconditionally at the top
+ * - Member/admin-only hooks are moved to TemplatesAuthed component
+ * - Public users see TemplatesPublicPreview (no hooks)
+ */
 export default function TemplatesPage() {
+  // Must call useAuth unconditionally - never skip this hook
   const { user, loading } = useAuth();
-  const router = useRouter();
 
-  useEffect(() => {
-    if (!loading && !user) {
-      router.push('/login');
-    }
-  }, [user, loading, router]);
-
-  if (loading || !user) {
+  // Show loading state
+  if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-[#4a5568]">Loading...</div>
       </div>
     );
   }
+
+  // Show public preview for unauthenticated users (no hooks called in this branch)
+  if (!user || user.role === 'public') {
+    return <TemplatesPublicPreview />;
+  }
+
+  // Show full templates for authenticated users (member/admin)
+  return <TemplatesAuthed />;
+}
+
+/**
+ * Public preview component - no hooks, just static preview content
+ */
+function TemplatesPublicPreview() {
+  return (
+    <div className="min-h-screen">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <SectionHeader
+          title="Templates"
+          subtitle="Browse and access all available audit templates"
+        />
+        
+        <Card>
+          <div className="text-center py-16">
+            <div className="mb-6">
+              <svg
+                className="mx-auto h-16 w-16 text-[#718096]"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.5}
+                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                />
+              </svg>
+            </div>
+            <h3 className="text-xl font-semibold text-[#1a1f2e] mb-2">Templates Available</h3>
+            <p className="text-[#4a5568] mb-6 max-w-md mx-auto">
+              Sign in to access our comprehensive library of audit templates, including risk matrices, assessment checklists, scope documents, and more.
+            </p>
+            <Button variant="primary" size="md" href="/login">
+              Sign In to Access Templates
+            </Button>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Authenticated templates view - all member/admin-only hooks live here
+ * This ensures hooks are always called in the same order for authenticated users
+ */
+function TemplatesAuthed() {
+  // All hooks are called unconditionally - no early returns before hooks
   const allTemplates = getAllTemplates();
   const phases = getAllPhases();
   
@@ -252,4 +313,3 @@ export default function TemplatesPage() {
     </div>
   );
 }
-

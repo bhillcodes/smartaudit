@@ -1,16 +1,29 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { SectionHeader, Card, Input, Button } from '@/components';
+import { useAuth } from '@/lib/use-auth';
 
 export default function Login() {
   const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const isDev = process.env.NODE_ENV === 'development';
+
+  // Redirect if already authenticated
+  useEffect(() => {
+    if (!authLoading && user) {
+      if (user.role === 'admin') {
+        router.push('/admin');
+      } else {
+        router.push('/dashboard');
+      }
+    }
+  }, [user, authLoading, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,9 +47,9 @@ export default function Login() {
         return;
       }
 
-      // Redirect to dashboard on success
-      router.push('/dashboard');
-      router.refresh();
+      // Redirect based on user role - use window.location to force full page refresh
+      // This ensures auth state is properly updated in Navigation component
+      window.location.href = data.user?.role === 'admin' ? '/admin' : '/dashboard';
     } catch (err) {
       setError('An error occurred. Please try again.');
       setLoading(false);
@@ -44,8 +57,7 @@ export default function Login() {
   };
 
   const handleQuickLogin = async (quickIdentifier: string) => {
-    setIdentifier(quickIdentifier);
-    setPassword('password');
+    // Don't set form values - just authenticate directly
     setError('');
     setLoading(true);
 
@@ -66,13 +78,27 @@ export default function Login() {
         return;
       }
 
-      router.push('/dashboard');
-      router.refresh();
+      // Force refresh to update auth state across the app
+      window.location.href = data.user?.role === 'admin' ? '/admin' : '/dashboard';
     } catch (err) {
       setError('An error occurred. Please try again.');
       setLoading(false);
     }
   };
+
+  // Show loading state while checking auth
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center py-16">
+        <div className="text-[#4a5568]">Loading...</div>
+      </div>
+    );
+  }
+
+  // Don't render login form if already authenticated (redirect will happen)
+  if (user) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center py-16">
@@ -94,7 +120,7 @@ export default function Login() {
             <Input
               label="Username or Email"
               type="text"
-              placeholder="admin or admin@example.com"
+              placeholder="JohnDoe123"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               required
@@ -104,7 +130,7 @@ export default function Login() {
             <Input
               label="Password"
               type="password"
-              placeholder="Enter your password"
+              placeholder="JohnDoe@gmail.com"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -149,7 +175,7 @@ export default function Login() {
                     disabled={loading}
                     className="flex-1"
                   >
-                    Log in as Admin
+                    DevAdmin
                   </Button>
                   <Button
                     variant="secondary"
@@ -159,7 +185,7 @@ export default function Login() {
                     disabled={loading}
                     className="flex-1"
                   >
-                    Log in as Member
+                    DevMember
                   </Button>
                 </div>
               </div>

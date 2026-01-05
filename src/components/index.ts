@@ -21,4 +21,6 @@ export { Accordion, AccordionItem } from './Accordion';
 export { TableOfContents } from './TableOfContents';
 export { Figure } from './Figure';
 export { DownloadsCard } from './DownloadsCard';
+export { SimpleChart, StackedBarChart } from './SimpleChart';
+export { AdminQuote } from './AdminQuote';
 
